@@ -1,0 +1,88 @@
+import {
+  collection,
+  addDoc,
+  getDocs,
+  deleteDoc,
+  doc,
+  serverTimestamp
+} from "firebase/firestore";
+import { db } from "./firebase";
+
+const COLLECTION = "menuItems";
+
+const SEED_ITEMS = [
+  { name: "Chicken Adobo", image: "https://images.unsplash.com/photo-1625937286930-3c5e1f681222?w=400", category: "Chicken", price: 75, stock: 50, description: "Classic Filipino chicken braised in soy sauce and vinegar" },
+  { name: "Fried Chicken", image: "https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?w=400", category: "Chicken", price: 65, stock: 40, description: "Crispy golden fried chicken" },
+  { name: "Chicken Inasal", image: "https://images.unsplash.com/photo-1598515214211-89d3c73ae83b?w=400", category: "Chicken", price: 85, stock: 30, description: "Bacolod-style grilled chicken with annatto marinade" },
+  { name: "Pork Sinigang", image: "https://images.unsplash.com/photo-1563379926898-05f4575a45d8?w=400", category: "Pork", price: 85, stock: 35, description: "Sour tamarind soup with tender pork belly and vegetables" },
+  { name: "Lechon Kawali", image: "https://images.unsplash.com/photo-1544025162-d76694265947?w=400", category: "Pork", price: 95, stock: 25, description: "Deep-fried crispy pork belly" },
+  { name: "Pork Sisig", image: "https://images.unsplash.com/photo-1604329760661-e71dc83f8f26?w=400", category: "Pork", price: 90, stock: 30, description: "Sizzling chopped pork cheeks with onions and chili" },
+  { name: "Beef Tapa", image: "https://images.unsplash.com/photo-1529694157872-4e0c0f3b238b?w=400", category: "Beef", price: 90, stock: 25, description: "Sweet cured beef slices, perfect for tapsilog" },
+  { name: "Beef Caldereta", image: "https://images.unsplash.com/photo-1574484284002-952d92456975?w=400", category: "Beef", price: 100, stock: 20, description: "Rich tomato-based beef stew with potatoes and bell peppers" },
+  { name: "Bulalo", image: "https://images.unsplash.com/photo-1547592180-85f173990554?w=400", category: "Beef", price: 120, stock: 15, description: "Hearty bone marrow soup with corn and cabbage" },
+  { name: "Grilled Bangus", image: "https://images.unsplash.com/photo-1510130113356-d94a809c4e85?w=400", category: "Seafood", price: 95, stock: 20, description: "Stuffed and grilled milkfish" },
+  { name: "Shrimp Sinigang", image: "https://images.unsplash.com/photo-1455619452474-d2be8b1e70cd?w=400", category: "Seafood", price: 110, stock: 15, description: "Tamarind soup with fresh shrimp and vegetables" },
+  { name: "Pancit Canton", image: "https://images.unsplash.com/photo-1585032226651-759b368d7246?w=400", category: "Noodles", price: 55, stock: 40, description: "Stir-fried egg noodles with vegetables and meat" },
+  { name: "Pancit Bihon", image: "https://images.unsplash.com/photo-1612929633738-8fe44f7ec841?w=400", category: "Noodles", price: 50, stock: 45, description: "Rice vermicelli stir-fried with soy sauce and vegetables" },
+  { name: "Plain Rice", image: "https://images.unsplash.com/photo-1516684732162-798a0062be99?w=400", category: "Sides", price: 15, stock: 100, description: "Steamed white rice" },
+  { name: "Garlic Rice", image: "https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=400", category: "Sides", price: 20, stock: 80, description: "Fragrant garlic fried rice" },
+  { name: "Coleslaw", image: "https://images.unsplash.com/photo-1540420773420-3366772f4999?w=400", category: "Sides", price: 25, stock: 50, description: "Fresh creamy coleslaw salad" },
+  { name: "Lumpiang Shanghai", image: "https://images.unsplash.com/photo-1496116218417-1a781b1c416c?w=400", category: "Sides", price: 35, stock: 60, description: "Crispy Filipino spring rolls (6 pcs)" },
+  { name: "Leche Flan", image: "https://images.unsplash.com/photo-1570197788417-0e82375c9be7?w=400", category: "Desserts", price: 45, stock: 30, description: "Rich caramel custard dessert" },
+  { name: "Halo-Halo", image: "https://images.unsplash.com/photo-1514190051997-0f6f39ca5cde?w=400", category: "Desserts", price: 55, stock: 25, description: "Mixed shaved ice with sweet toppings and ube ice cream" },
+  { name: "Turon", image: "https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?w=400", category: "Desserts", price: 20, stock: 40, description: "Fried banana spring rolls with caramelized sugar" },
+  { name: "Iced Tea", image: "https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=400", category: "Beverages", price: 25, stock: 60, description: "Refreshing house-blend iced tea" },
+  { name: "Calamansi Juice", image: "https://images.unsplash.com/photo-1621263764928-df1444c5e859?w=400", category: "Beverages", price: 20, stock: 50, description: "Fresh Philippine lime juice" },
+  { name: "Mango Shake", image: "https://images.unsplash.com/photo-1623065422902-30a2d299bbe4?w=400", category: "Beverages", price: 45, stock: 30, description: "Creamy Philippine mango smoothie" },
+  { name: "Coffee", image: "https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=400", category: "Beverages", price: 30, stock: 50, description: "Freshly brewed barako coffee" },
+  { name: "Bottled Water", image: "https://images.unsplash.com/photo-1548839140-29a749e1cf4d?w=400", category: "Beverages", price: 15, stock: 100, description: "500ml purified drinking water" }
+];
+
+/**
+ * Seed menu items if collection is empty
+ */
+export async function seedMenuItems() {
+  try {
+    const snap = await getDocs(collection(db, COLLECTION));
+    if (!snap.empty) {
+      return { seeded: false, message: "Menu items already exist. Use Reset & Reseed to replace." };
+    }
+
+    for (const item of SEED_ITEMS) {
+      await addDoc(collection(db, COLLECTION), {
+        ...item,
+        available: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+    }
+
+    return { seeded: true, message: `Successfully seeded ${SEED_ITEMS.length} menu items!` };
+  } catch (error) {
+    throw new Error("Failed to seed menu items.");
+  }
+}
+
+/**
+ * Delete all menu items and reseed
+ */
+export async function resetAndReseed() {
+  try {
+    const snap = await getDocs(collection(db, COLLECTION));
+    const deletePromises = snap.docs.map(d => deleteDoc(doc(db, COLLECTION, d.id)));
+    await Promise.all(deletePromises);
+
+    for (const item of SEED_ITEMS) {
+      await addDoc(collection(db, COLLECTION), {
+        ...item,
+        available: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+    }
+
+    return { seeded: true, message: `Reset complete! Seeded ${SEED_ITEMS.length} menu items.` };
+  } catch (error) {
+    throw new Error("Failed to reset and reseed.");
+  }
+}
